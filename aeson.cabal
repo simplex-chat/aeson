@@ -1,6 +1,7 @@
+cabal-version:      2.2
 name:               aeson
-version:            2.2.1.0
-license:            BSD3
+version:            2.2.5.1
+license:            BSD-3-Clause
 license-file:       LICENSE
 category:           Text, Web, JSON
 copyright:
@@ -11,19 +12,19 @@ author:             Bryan O'Sullivan <bos@serpentine.com>
 maintainer:         Adam Bergmark <adam@bergmark.nl>
 stability:          experimental
 tested-with:
-  GHC ==8.2.2
-   || ==8.4.4
-   || ==8.6.5
+  GHC ==8.6.5
    || ==8.8.4
    || ==8.10.7
    || ==9.0.2
    || ==9.2.8
-   || ==9.4.7
-   || ==9.6.3
-   || ==9.8.1
+   || ==9.4.8
+   || ==9.6.6
+   || ==9.8.4
+   || ==9.10.3
+   || ==9.12.4
+   || ==9.14.1
 
 synopsis:           Fast JSON parsing and encoding
-cabal-version:      1.12
 homepage:           https://github.com/haskell/aeson
 bug-reports:        https://github.com/haskell/aeson/issues
 build-type:         Simple
@@ -84,8 +85,6 @@ library
     Data.Aeson.Internal.TH
     Data.Aeson.Internal.Unescape
     Data.Aeson.Internal.UnescapeFromText
-    Data.Aeson.Internal.Word8
-    Data.Aeson.Internal.Word16
     Data.Aeson.Parser.Time
     Data.Aeson.Types.Class
     Data.Aeson.Types.FromJSON
@@ -95,51 +94,50 @@ library
 
   -- GHC bundled libs
   build-depends:
-      base              >=4.10.0.0 && <5
+    , base              >=4.12.0.0 && <5
     , bytestring        >=0.10.8.2 && <0.13
-    , containers        >=0.5.10.2 && <0.7
-    , deepseq           >=1.4.3.0  && <1.6
+    , containers        >=0.6.0.1  && <0.9
+    , deepseq           >=1.4.4.0  && <1.6
     , exceptions        >=0.10.4   && <0.11
-    , ghc-prim          >=0.5.0.0  && <0.12
-    , template-haskell  >=2.12.0.0 && <2.22
+    , template-haskell  >=2.14.0.0 && <2.25
     , text              >=1.2.3.0  && <1.3  || >=2.0 && <2.2
-    , time              >=1.8.0.2  && <1.13
+    , time              >=1.8.0.2  && <1.16
 
   -- Compat
   build-depends:
-      generically  >=0.1   && <0.2
     , time-compat  >=1.9.6 && <1.10
 
-  if !impl(ghc >=8.6)
-    build-depends: contravariant >=1.4.1 && <1.6
+  if !impl(ghc >=9.4)
+    build-depends: generically >=0.1 && <0.2
 
   if !impl(ghc >=9.0)
     build-depends: integer-gmp
 
   -- Other dependencies
   build-depends:
-      data-fix              >=0.3.2    && <0.4
-    , dlist                 >=1.0      && <1.1
-    , hashable              >=1.4.2.0  && <1.5
-    , indexed-traversable   >=0.1.2    && <0.2
-    , integer-conversion    >=0.1      && <0.2
-    , integer-logarithms    >=1.0.3.1  && <1.1
-    , network-uri           >=2.6.4.1  && <2.7
-    , OneTuple              >=0.4.1.1  && <0.5
-    , primitive             >=0.8.0.0  && <0.9
-    , QuickCheck            >=2.14.3   && <2.15
-    , scientific            >=0.3.7.0  && <0.4
-    , semialign             >=1.3      && <1.4
-    , strict                >=0.5      && <0.6
-    , tagged                >=0.8.7    && <0.9
-    , text-iso8601          >=0.1      && <0.2
-    , text-short            >=0.1.5    && <0.2
-    , th-abstraction        >=0.5.0.0  && <0.7
-    , these                 >=1.2      && <1.3
-    , unordered-containers  >=0.2.10.0 && <0.3
-    , uuid-types            >=1.0.5    && <1.1
-    , vector                >=0.13.0.0 && <0.14
-    , witherable            >=0.4.2    && <0.5
+    , character-ps          ^>=0.1
+    , data-fix              ^>=0.3.2
+    , dlist                 ^>=1.0
+    , hashable              ^>=1.4.6.0  || ^>=1.5.0.0
+    , indexed-traversable   ^>=0.1.2
+    , integer-conversion    ^>=0.1
+    , integer-logarithms    ^>=1.0.3.1
+    , network-uri           ^>=2.6.4.1
+    , OneTuple              ^>=0.4.1.1
+    , primitive             ^>=0.8.0.0  || ^>=0.9.0.0
+    , QuickCheck            ^>=2.14.3   || ^>=2.15    || ^>=2.16.0.0 || ^>=2.17.1.0 || ^>=2.18.0.0
+    , scientific            ^>=0.3.7.0
+    , semialign             ^>=1.3      || ^>=1.4
+    , strict                ^>=0.5
+    , tagged                ^>=0.8.7
+    , text-iso8601          ^>=0.1.1
+    , text-short            ^>=0.1.5
+    , th-abstraction        ^>=0.5.0.0  || ^>=0.6.0.0 || ^>=0.7.0.0
+    , these                 ^>=1.2
+    , unordered-containers  ^>=0.2.10.0
+    , uuid-types            ^>=1.0.5
+    , vector                ^>=0.13.0.0
+    , witherable            ^>=0.4.2    || ^>=0.5
 
   ghc-options:      -Wall
 
@@ -179,6 +177,7 @@ test-suite aeson-tests
     Regression.Issue571
     Regression.Issue687
     Regression.Issue967
+    Regression.Issue1138
     RFC8785
     SerializationFormatSpec
     Types
@@ -198,7 +197,7 @@ test-suite aeson-tests
     UnitTests.UTCTime
 
   build-depends:
-      aeson
+    , aeson
     , base
     , base-compat
     , base-orphans          >=0.5.3  && <0.10
@@ -206,22 +205,19 @@ test-suite aeson-tests
     , bytestring
     , containers
     , data-fix
-    , deepseq
-    , Diff                  >=0.4    && <0.5
+    , Diff                  >=0.4    && <0.6  || ^>=1.0.2
     , directory
     , dlist
     , filepath
     , generic-deriving      >=1.10   && <1.15
     , generically
-    , ghc-prim              >=0.2
     , hashable
     , indexed-traversable
     , integer-logarithms    >=1      && <1.1
     , network-uri
     , OneTuple
-    , primitive
-    , QuickCheck            >=2.14.2 && <2.15
-    , quickcheck-instances  >=0.3.29 && <0.4
+    , QuickCheck
+    , quickcheck-instances  >=0.3.29 && <0.5
     , scientific
     , strict
     , tagged
@@ -229,7 +225,6 @@ test-suite aeson-tests
     , tasty-golden
     , tasty-hunit
     , tasty-quickcheck
-    , template-haskell
     , text
     , text-short
     , these
@@ -243,8 +238,8 @@ test-suite aeson-tests
     build-depends: integer-gmp
 
   if impl(ghc >=9.2 && <9.7)
-    build-depends: nothunks >=0.1.4 && <0.2
+    build-depends: nothunks >=0.1.4 && <0.3
 
 source-repository head
   type:     git
-  location: git://github.com/haskell/aeson.git
+  location: https://github.com/haskell/aeson.git

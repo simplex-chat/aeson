@@ -3,16 +3,17 @@ name:          aeson-benchmarks
 version:       0
 build-type:    Simple
 tested-with:
-  GHC ==8.2.2
-   || ==8.4.4
-   || ==8.6.5
+  GHC ==8.6.5
    || ==8.8.4
    || ==8.10.7
    || ==9.0.2
    || ==9.2.8
-   || ==9.4.7
-   || ==9.6.3
-   || ==9.8.1
+   || ==9.4.8
+   || ==9.6.6
+   || ==9.8.4
+   || ==9.10.3
+   || ==9.12.4
+   || ==9.14.1
 
 flag tasty-bench
   description: Use tasty-bench, otherwise criterion
@@ -49,7 +50,6 @@ executable aeson-bench
 
   build-depends:
       aeson
-    , attoparsec
     , attoparsec-aeson
     , base
     , base-compat-batteries
@@ -61,9 +61,7 @@ executable aeson-bench
     , filepath
     , hashable
     , json
-    , scientific
     , tagged
-    , template-haskell
     , text
     , time
     , unordered-containers

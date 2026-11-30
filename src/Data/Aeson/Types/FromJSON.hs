@@ -1,19 +1,21 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DefaultSignatures #-}
-{-# LANGUAGE InstanceSigs #-}
+{-# LANGUAGE DerivingVia #-}
 {-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE InstanceSigs #-}
 {-# LANGUAGE MultiParamTypeClasses #-}
 {-# LANGUAGE NamedFieldPuns #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE PolyKinds #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE StandaloneDeriving #-}
+{-# LANGUAGE TupleSections #-}
 {-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE TypeOperators #-}
-{-# LANGUAGE TupleSections #-}
 {-# LANGUAGE UndecidableInstances #-}
 {-# LANGUAGE ViewPatterns #-}
 
@@ -87,12 +89,12 @@ module Data.Aeson.Types.FromJSON
 import Data.Aeson.Internal.Prelude
 
 import Control.Monad (zipWithM, guard)
+import Data.Aeson.Decoding.ByteString.Lazy
+import Data.Aeson.Decoding.Conversion (unResult, toResultValue, lbsSpace)
 import Data.Aeson.Internal.Functions (mapKey, mapKeyO)
 import Data.Aeson.Internal.Scientific
 import Data.Aeson.Types.Generic
 import Data.Aeson.Types.Internal
-import Data.Aeson.Decoding.ByteString.Lazy
-import Data.Aeson.Decoding.Conversion (unResult, toResultValue, lbsSpace)
 import Data.Bits (unsafeShiftR)
 import Data.Fixed (Fixed, HasResolution (resolution), Nano)
 import Data.Functor.Compose (Compose(..))
@@ -101,6 +103,7 @@ import Data.Functor.Product (Product(..))
 import Data.Functor.Sum (Sum(..))
 import Data.Functor.These (These1 (..))
 import Data.Hashable (Hashable(..))
+import Data.Kind (Type)
 import Data.List.NonEmpty (NonEmpty(..))
 import Data.Ord (Down (..))
 import Data.Ratio ((%), Ratio)
@@ -794,11 +797,13 @@ withBoundedScientific' f v = withBoundedScientific_ id f v
 withBoundedScientific_ :: (Parser a -> Parser a) -> (Scientific -> Parser a) -> Value -> Parser a
 withBoundedScientific_ whenFail f (Number scientific) =
     if exp10 > 1024
-    then whenFail (fail msg)
+    then whenFail (fail (msg "greater than 1024"))
+    else if exp10 < -1024
+    then whenFail (fail (msg "less than -1024"))
     else f scientific
   where
     exp10 = base10Exponent scientific
-    msg = "found a number with exponent " ++ show exp10 ++ ", but it must not be greater than 1024"
+    msg req = "found a number with exponent " ++ show exp10 ++ ", but it must not be " ++ req
 withBoundedScientific_ whenFail _ v =
     whenFail (typeMismatch "Number" v)
 
@@ -866,7 +871,7 @@ ifromJSON = iparse parseJSON
 (.:!) = explicitParseFieldMaybe' parseJSON
 
 -- | Retrieve the value associated with the given key of an 'Object'.
--- If the key is not present and the 'omittedField' is @'Just' x@ for some @x@,
+-- If the key is not present or the field is @null@ and the 'omittedField' is @'Just' x@ for some @x@,
 -- the result will be that @x@.
 --
 -- @since 2.2.0.0
@@ -874,7 +879,7 @@ ifromJSON = iparse parseJSON
 (.:?=) = explicitParseFieldOmit omittedField parseJSON
 
 -- | Retrieve the value associated with the given key of an 'Object'.
--- If the key is not present or the field is @null@ and the 'omittedField' is @'Just' x@ for some @x@,
+-- If the key is not present and the 'omittedField' is @'Just' x@ for some @x@,
 -- the result will be that @x@.
 --
 -- This differs from '.:?=' by attempting to parse 'Null' the same as any
@@ -1727,14 +1732,7 @@ instance FromJSONKey Float where
         _      -> Scientific.toRealFloat <$> parseScientificText t
 
 instance (FromJSON a, Integral a) => FromJSON (Ratio a) where
-    parseJSON (Number x)
-      | exp10 <= 1024
-      , exp10 >= -1024 = return $! realToFrac x
-      | otherwise      = prependContext "Ratio" $ fail msg
-      where
-        exp10 = base10Exponent x
-        msg = "found a number with exponent " ++ show exp10
-           ++ ", but it must not be greater than 1024 or less than -1024"
+    parseJSON n@(Number _) = withBoundedScientific "Ratio" (($!) pure . realToFrac) n
     parseJSON o = objParser o
       where
         objParser = withObject "Rational" $ \obj -> do
@@ -1946,17 +1944,10 @@ instance (FromJSONKey a) => FromJSONKey (Solo a) where
 
 instance FromJSON1 Identity where
     liftParseJSON _ p _ a = coerce (p a)
-
     liftParseJSONList _ _ p a = coerce (p a)
-
     liftOmittedField = coerce
 
-instance (FromJSON a) => FromJSON (Identity a) where
-    parseJSON = parseJSON1
-
-    parseJSONList = liftParseJSONList omittedField parseJSON parseJSONList
-
-    omittedField = coerce (omittedField @a)
+deriving via (a :: Type) instance FromJSON a => FromJSON (Identity a)
 
 instance (FromJSONKey a) => FromJSONKey (Identity a) where
     fromJSONKey = coerceFromJSONKeyFunction (fromJSONKey :: FromJSONKeyFunction a)
@@ -2337,114 +2328,58 @@ instance FromJSONKey Month where
 -------------------------------------------------------------------------------
 
 -- | @since 2.2.0.0
-instance FromJSON1 Down where
-    liftParseJSON _ p _ = coerce p
-
-    liftOmittedField = coerce
+deriving via Identity instance FromJSON1 Down
 
 -- | @since 2.2.0.0
-instance FromJSON a => FromJSON (Down a) where
-    parseJSON = parseJSON1
+deriving via (a :: Type) instance FromJSON a => FromJSON (Down a)
 
 -------------------------------------------------------------------------------
 -- base Monoid/Semigroup
 -------------------------------------------------------------------------------
 
-instance FromJSON1 Monoid.Dual where
-    liftParseJSON _ p _ = coerce p
+deriving via Identity instance FromJSON1 Monoid.Dual
+deriving via (a :: Type) instance FromJSON a => FromJSON (Monoid.Dual a)
 
-    liftOmittedField = coerce
+deriving via Maybe instance FromJSON1 Monoid.First
+deriving via Maybe a instance FromJSON a => FromJSON (Monoid.First a)
 
-instance FromJSON a => FromJSON (Monoid.Dual a) where
-    parseJSON = parseJSON1
+deriving via Maybe instance FromJSON1 Monoid.Last
+deriving via Maybe a instance FromJSON a => FromJSON (Monoid.Last a)
 
+deriving via Identity instance FromJSON1 Semigroup.Min
+deriving via (a :: Type) instance FromJSON a => FromJSON (Semigroup.Min a)
 
-instance FromJSON1 Monoid.First where
-    liftParseJSON o = coerce (liftParseJSON @Maybe o)
-    liftOmittedField _ = Just (Monoid.First Nothing)
+deriving via Identity instance FromJSON1 Semigroup.Max
+deriving via (a :: Type) instance FromJSON a => FromJSON (Semigroup.Max a)
 
-instance FromJSON a => FromJSON (Monoid.First a) where
-    parseJSON = parseJSON1
-    omittedField = omittedField1
+deriving via Identity instance FromJSON1 Semigroup.First
+deriving via (a :: Type) instance FromJSON a => FromJSON (Semigroup.First a)
 
-instance FromJSON1 Monoid.Last where
-    liftParseJSON o = coerce (liftParseJSON @Maybe o)
-    liftOmittedField _ = Just (Monoid.Last Nothing)
+deriving via Identity instance FromJSON1 Semigroup.Last
+deriving via (a :: Type) instance FromJSON a => FromJSON (Semigroup.Last a)
 
-instance FromJSON a => FromJSON (Monoid.Last a) where
-    parseJSON = parseJSON1
-    omittedField = omittedField1
+deriving via Identity instance FromJSON1 Semigroup.WrappedMonoid
+deriving via (a :: Type) instance FromJSON a => FromJSON (Semigroup.WrappedMonoid a)
 
-instance FromJSON1 Semigroup.Min where
-    liftParseJSON _ p _ a = coerce (p a)
+-- | @since 2.2.3.0
+deriving via Identity instance FromJSON1 Semigroup.Sum
+-- | @since 2.2.3.0
+deriving via (a :: Type) instance FromJSON a => FromJSON (Semigroup.Sum a)
 
-    liftParseJSONList _ _ p a = coerce (p a)
+-- | @since 2.2.3.0
+deriving via Identity instance FromJSON1 Semigroup.Product
+-- | @since 2.2.3.0
+deriving via (a :: Type) instance FromJSON a => FromJSON (Semigroup.Product a)
 
-    liftOmittedField = coerce
+-- | @since 2.2.3.0
+deriving via Bool instance FromJSON Semigroup.All
 
-instance (FromJSON a) => FromJSON (Semigroup.Min a) where
-    parseJSON = parseJSON1
-
-    parseJSONList = liftParseJSONList omittedField parseJSON parseJSONList
-
-    omittedField = omittedField1
-
-instance FromJSON1 Semigroup.Max where
-    liftParseJSON _ p _ a = coerce (p a)
-
-    liftParseJSONList _ _ p a = coerce (p a)
-    liftOmittedField = coerce
-
-instance (FromJSON a) => FromJSON (Semigroup.Max a) where
-    parseJSON = parseJSON1
-
-    parseJSONList = liftParseJSONList omittedField parseJSON parseJSONList
-    omittedField = omittedField1
-
-instance FromJSON1 Semigroup.First where
-    liftParseJSON _ p _ a = coerce (p a)
-
-    liftParseJSONList _ _ p a = coerce (p a)
-    liftOmittedField = coerce
-
-instance (FromJSON a) => FromJSON (Semigroup.First a) where
-    parseJSON = parseJSON1
-
-    parseJSONList = liftParseJSONList omittedField parseJSON parseJSONList
-
-
-instance FromJSON1 Semigroup.Last where
-    liftParseJSON _ p _ a = coerce (p a)
-
-    liftParseJSONList _ _ p a = coerce (p a)
-    liftOmittedField = coerce
-
-instance (FromJSON a) => FromJSON (Semigroup.Last a) where
-    parseJSON = parseJSON1
-
-    parseJSONList = liftParseJSONList omittedField parseJSON parseJSONList
-    omittedField = omittedField1
-
-instance FromJSON1 Semigroup.WrappedMonoid where
-    liftParseJSON _ p _ a = coerce (p a)
-
-    liftParseJSONList _ _ p a = coerce (p a)
-    liftOmittedField = coerce
-
-instance (FromJSON a) => FromJSON (Semigroup.WrappedMonoid a) where
-    parseJSON = parseJSON1
-
-    parseJSONList = liftParseJSONList omittedField parseJSON parseJSONList
-    omittedField = omittedField1
+-- | @since 2.2.3.0
+deriving via Bool instance FromJSON Semigroup.Any
 
 #if !MIN_VERSION_base(4,16,0)
-instance FromJSON1 Semigroup.Option where
-    liftParseJSON o = coerce (liftParseJSON @Maybe o)
-    liftOmittedField _ = Just (Semigroup.Option Nothing)
-
-instance FromJSON a => FromJSON (Semigroup.Option a) where
-    parseJSON = parseJSON1
-    omittedField = omittedField1
+deriving via Maybe instance FromJSON1 Semigroup.Option
+deriving via Maybe a instance FromJSON a => FromJSON (Semigroup.Option a)
 #endif
 
 -------------------------------------------------------------------------------
