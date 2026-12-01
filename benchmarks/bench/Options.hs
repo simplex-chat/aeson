@@ -4,5 +4,5 @@ import Data.Aeson.Types
 
 opts :: Options
 opts = defaultOptions
-       { sumEncoding = ObjectWithSingleField
+       { sumEncoding = ObjectWithSingleField Nothing
        }
