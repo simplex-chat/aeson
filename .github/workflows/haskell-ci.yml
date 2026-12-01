@@ -17,12 +17,15 @@ on:
   push:
     branches:
       - master
+      - simplex
   pull_request:
     branches:
       - master
+      - simplex
   merge_group:
     branches:
       - master
+      - simplex
   workflow_dispatch:
     {}
 jobs:
