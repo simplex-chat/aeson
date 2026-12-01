@@ -1,4 +1,4 @@
-branches: master
+branches: master simplex
 cabal-check: False
 docspec: True
 head-hackage: False
