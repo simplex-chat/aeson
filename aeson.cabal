@@ -194,6 +194,7 @@ test-suite aeson-tests
     UnitTests.OptionalFields.Generics
     UnitTests.OptionalFields.Manual
     UnitTests.OptionalFields.TH
+    UnitTests.SomeType
     UnitTests.UTCTime
 
   build-depends:
